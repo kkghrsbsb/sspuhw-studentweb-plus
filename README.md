@@ -16,13 +16,12 @@
 
 ## 安装
 
-脚本暂未发布到 Greasy Fork，请手动安装：
-
 1. 安装浏览器扩展 [Tampermonkey](https://www.tampermonkey.net/)（Chrome / Edge / Firefox 均支持）
-2. 点击 Tampermonkey 图标 → **新建脚本**
-3. 删除编辑器中的默认内容，将 [`sspuhw-studentweb-plus.user.js`](./sspuhw-studentweb-plus.user.js) 的内容完整粘贴进去
-4. `Ctrl + S` 保存，确认脚本已启用
-5. 打开 [studentweb.sspu.edu.cn](https://studentweb.sspu.edu.cn)，右下角出现蓝色提示条即表示脚本运行正常
+2. 点击下方链接，在 Greasy Fork 页面点击**安装此脚本**
+
+   👉 [sspuhw-studentweb-plus on Greasy Fork](https://greasyfork.org/zh-CN/scripts/576569-sspuhw-studentweb-plus)
+
+3. 打开 [studentweb.sspu.edu.cn](https://studentweb.sspu.edu.cn)，右下角出现蓝色提示条即表示脚本运行正常
 
 ---
 
