@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         sspuhw-studentweb-plus
 // @namespace    https://github.com/kkghrsbsb/sspuhw-studentweb-plus
-// @version      0.3.0
+// @version      0.3.1
 // @description  上海第二工业大学《操作系统》作业提交页面增强：UI 美化 + 作业状态 + 图片裁切压缩
 // @author       sspuhw
 // @license      MIT
@@ -185,20 +185,27 @@
       .sp-submit-hint { font-size: 12px; color: var(--text-dim); }
 
       .sp-upload-area {
-        margin-top: 12px; padding: 12px 14px;
-        background: var(--bg); border: 1px dashed var(--border); border-radius: 7px;
+        margin-top: 12px; padding: 18px 16px;
+        background: var(--bg); border: 2px dashed var(--border);
+        border-radius: 10px; transition: border-color .15s, background .15s;
       }
-      .sp-upload-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+      .sp-upload-area.sp-drag-over {
+        border-color: var(--accent); background: var(--accent-bg);
+      }
+      .sp-upload-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
       .sp-file-pick {
-        display: inline-flex; align-items: center; gap: 6px;
-        padding: 6px 13px; background: var(--bg-white); border: 1px solid var(--border);
-        border-radius: 6px; cursor: pointer; font-size: 13px; color: var(--text-dim);
-        font-family: var(--font); transition: border-color .12s, color .12s;
+        display: inline-flex; flex-direction: column; align-items: center; gap: 6px;
+        padding: 16px 24px; background: var(--bg-white);
+        border: 1.5px dashed var(--border); border-radius: 8px;
+        cursor: pointer; font-size: 14px; color: var(--text-dim);
+        font-family: var(--font); transition: border-color .12s, color .12s, background .12s;
+        min-width: 140px; text-align: center;
       }
-      .sp-file-pick:hover { border-color: var(--accent); color: var(--accent); }
+      .sp-file-pick:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-bg); }
+      .sp-file-pick .sp-pick-hint { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
       .sp-file-pick input[type=file] { display: none; }
       .sp-file-name { font-size: 12px; color: var(--text-dim); }
-      .sp-thumb { width: 50px; height: 50px; object-fit: cover; border-radius: 5px; border: 1px solid var(--border); }
+      .sp-thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); }
       .sp-submitted-img { display: block; max-width: 300px; margin-top: 10px; border-radius: 6px; border: 1px solid var(--border); }
 
       #sp-crop-modal {
@@ -275,17 +282,48 @@
   function buildExpiredBanner(root) {
     const endStr = sessionStorage.getItem('sp_task_end') || '';
     if (!endStr || new Date() < new Date(endStr.replace(/\//g, '-'))) return false;
+
+    // 强制解锁模式：sessionStorage 标记时跳过禁用，只显示提示
+    const unlocked = sessionStorage.getItem('sp_force_unlock') === '1';
+
     const d = document.createElement('div');
-    d.style.cssText = 'background:#fff9db;border:1px solid #f59f00;border-radius:8px;padding:12px 16px;margin-bottom:18px;display:flex;align-items:flex-start;gap:10px;font-size:14px;color:#664d03;line-height:1.6;';
-    d.innerHTML = `
-      <span style="font-size:18px;flex-shrink:0;margin-top:1px;">⚠️</span>
-      <div>
-        <strong>此作业已截止（${endStr}）</strong><br>
-        提交功能已禁用，你仍可查看题目内容及已提交的记录。
-      </div>
-    `;
+    if (unlocked) {
+      d.style.cssText = 'background:#ebfbee;border:1px solid #2f9e44;border-radius:8px;padding:12px 16px;margin-bottom:18px;display:flex;align-items:flex-start;gap:10px;font-size:14px;color:#2f9e44;line-height:1.6;';
+      d.innerHTML = `
+        <span style="font-size:18px;flex-shrink:0;margin-top:1px;">🔓</span>
+        <div>
+          <strong>已截止（${endStr}）· 强制提交已解锁</strong><br>
+          服务器仍接受提交，但结果不作保证。
+          <span id="sp-relock" style="margin-left:8px;cursor:pointer;text-decoration:underline;font-size:12px;">重新锁定</span>
+        </div>
+      `;
+    } else {
+      d.style.cssText = 'background:#fff9db;border:1px solid #f59f00;border-radius:8px;padding:12px 16px;margin-bottom:18px;display:flex;align-items:flex-start;gap:10px;font-size:14px;color:#664d03;line-height:1.6;';
+      d.innerHTML = `
+        <span style="font-size:18px;flex-shrink:0;margin-top:1px;">⚠️</span>
+        <div>
+          <strong>此作业已截止（${endStr}）</strong><br>
+          提交功能已禁用，你仍可查看题目内容及已提交的记录。
+          <span id="sp-unlock" style="margin-left:8px;cursor:pointer;text-decoration:underline;font-size:12px;">强制解锁提交</span>
+        </div>
+      `;
+    }
     root.insertBefore(d, root.firstChild);
-    return true;
+
+    // 解锁/重新锁定按钮
+    setTimeout(() => {
+      document.getElementById('sp-unlock')?.addEventListener('click', () => {
+        sessionStorage.setItem('sp_force_unlock', '1');
+        location.reload();
+      });
+      document.getElementById('sp-relock')?.addEventListener('click', () => {
+        sessionStorage.removeItem('sp_force_unlock');
+        location.reload();
+      });
+    }, 0);
+
+    // 返回 false 表示不禁用提交（解锁模式），true 表示禁用
+    return !unlocked;
   }
 
   // ── 登录页 ───────────────────────────────────────
@@ -566,12 +604,13 @@
         const label = document.createElement('label');
         label.className = 'sp-file-pick';
         label.innerHTML = `
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <polyline points="16 16 12 12 8 16"/>
             <line x1="12" y1="12" x2="12" y2="21"/>
             <path d="M20.39 18.39A5 5 0 0018 9h-1.26A8 8 0 103 16.3"/>
           </svg>
           选择图片
+          <span class="sp-pick-hint">或将图片拖拽至此</span>
           <input type="file" accept="image/*">
         `;
         const fakeInput = label.querySelector('input[type=file]');
@@ -587,7 +626,7 @@
         submitRow.className = 'sp-submit-row';
         const upBtn = document.createElement('button');
         upBtn.className = 'sp-btn sp-btn-primary';
-        upBtn.textContent = '上传图片';
+        upBtn.textContent = '提交图片';
         upBtn.disabled = true;
         if (_isEnded) { label.style.opacity = '0.45'; label.style.pointerEvents = 'none'; }
         const hint = document.createElement('span');
@@ -597,14 +636,28 @@
         area.appendChild(row); area.appendChild(submitRow);
         card.appendChild(area);
 
-        fakeInput.addEventListener('change', async () => {
+        // 拖拽支持
+        area.addEventListener('dragover', e => {
+          e.preventDefault();
+          if (!_isEnded) area.classList.add('sp-drag-over');
+        });
+        area.addEventListener('dragleave', () => area.classList.remove('sp-drag-over'));
+        area.addEventListener('drop', async e => {
+          e.preventDefault();
+          area.classList.remove('sp-drag-over');
           if (_isEnded) return;
-          const file = fakeInput.files[0];
-          if (!file) return;
+          const file = e.dataTransfer?.files[0];
+          if (!file || !file.type.startsWith('image/')) {
+            toast('请拖入图片文件', 'error'); return;
+          }
+          await handleFile(file);
+        });
+
+        async function handleFile(file) {
           fileName.textContent = '裁切中…';
           thumb.style.display = 'none'; upBtn.disabled = true;
           const blob = await openCropModal(file);
-          if (!blob) { fileName.textContent = '已取消'; fakeInput.value = ''; return; }
+          if (!blob) { fileName.textContent = '已取消'; return; }
           const url = URL.createObjectURL(blob);
           thumb.src = url; thumb.style.display = 'block';
           const kb = Math.round(blob.size / 1024);
@@ -615,15 +668,65 @@
           dt.items.add(new File([blob], file.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' }));
           origFile.files = dt.files;
           toast(`裁切完成，${kb} KB`, 'success');
+        }
+
+        fakeInput.addEventListener('change', async () => {
+          if (_isEnded) return;
+          const file = fakeInput.files[0];
+          if (!file) return;
+          await handleFile(file);
         });
 
         upBtn.addEventListener('click', () => {
           if (_isEnded) { toast('作业已截止，无法提交', 'error'); return; }
           if (!origFile.files[0]) { toast('请先选择图片', 'error'); return; }
-          upBtn.textContent = '上传中…'; upBtn.disabled = true;
+          // 终态校验：已截止且未解锁则拦截
+          const _endStr = sessionStorage.getItem('sp_task_end') || '';
+          const _unlocked = sessionStorage.getItem('sp_force_unlock') === '1';
+          if (_endStr && !_unlocked && new Date() >= new Date(_endStr.replace(/\//g, '-'))) {
+            toast('作业已截止，无法提交', 'error');
+            upBtn.textContent = '提交图片'; upBtn.disabled = false;
+            return;
+          }
+          upBtn.textContent = '提交中…'; upBtn.disabled = true;
           hint.textContent = '正在提交…';
-          origForm.style.display = '';
-          origSubmit.click();
+
+          if (!_unlocked) {
+            // 进行中：走原始提交，提交后跳转到 result 页
+            origForm.style.display = '';
+            requestAnimationFrame(() => origSubmit.click());
+            return;
+          }
+
+          // 已截止强制解锁：用 fetch 提交，不跳转，原地显示结果
+          const fd = new FormData(origForm);
+          fd.set(origFile.name, origFile.files[0]);
+          fd.set(origSubmit.name, origSubmit.value);
+          fetch(origForm.action, { method: 'POST', body: fd })
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const doc = parser.parseFromString(html, 'text/html');
+              const label = doc.getElementById('Label1')?.textContent?.trim();
+              const isSuccess = label === '已保存' || /^\d+$/.test(label || '');
+              if (isSuccess) {
+                hint.textContent = '✓ 提交成功，刷新页面可查看';
+                upBtn.textContent = '已提交';
+                upBtn.disabled = true;
+                toast('提交成功！刷新页面可查看已提交图片', 'success', 5000);
+              } else {
+                hint.textContent = label || '服务器响应异常';
+                upBtn.textContent = '提交图片';
+                upBtn.disabled = false;
+                toast(label || '提交失败，请重试', 'error');
+              }
+            })
+            .catch(err => {
+              hint.textContent = '网络错误';
+              upBtn.textContent = '提交图片';
+              upBtn.disabled = false;
+              toast('网络错误：' + err.message, 'error');
+            });
         });
       }
 
@@ -757,9 +860,43 @@
           if (visualRadio.checked) origRadio.checked = true;
         });
         submitBtn.textContent = '提交中…'; submitBtn.disabled = true;
-        // 触发原始 submit 按钮（携带完整 ASP.NET 参数）
-        if (origSubmitBtn) origSubmitBtn.click();
-        else origForm.submit();
+
+        const forceUnlock = sessionStorage.getItem('sp_force_unlock') === '1';
+        if (!forceUnlock) {
+          // 进行中：走原始跳转流程，提交后跳转到 result 页
+          if (origSubmitBtn) {
+            origSubmitBtn.style.display = '';
+            origSubmitBtn.click();
+          } else origForm.submit();
+          return;
+        }
+
+        // 已截止强制解锁：用 fetch 提交，不跳转
+        const fd = new FormData(origForm);
+        if (origSubmitBtn) fd.set(origSubmitBtn.name, origSubmitBtn.value);
+        fetch(origForm.action, { method: 'POST', body: fd })
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(html, 'text/html');
+            const label = doc.getElementById('Label1')?.textContent?.trim();
+            const isSuccess = label === '已保存' || /^\d+$/.test(label || '');
+            if (isSuccess) {
+              submitBtn.textContent = '已提交';
+              hint.textContent = '✓ 提交成功，刷新页面可查看';
+              toast('提交成功！刷新页面可查看结果', 'success', 5000);
+            } else {
+              submitBtn.textContent = '提交答案';
+              submitBtn.disabled = false;
+              hint.textContent = label || '服务器响应异常';
+              toast(label || '提交失败，请重试', 'error');
+            }
+          })
+          .catch(err => {
+            submitBtn.textContent = '提交答案';
+            submitBtn.disabled = false;
+            toast('网络错误：' + err.message, 'error');
+          });
       });
     }
   }
